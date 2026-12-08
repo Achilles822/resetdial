@@ -1,0 +1,73 @@
+name: Release Desktop (Windows & macOS)
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-tauri:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: windows-latest
+            args: ""
+          - platform: macos-latest
+            args: "--target universal-apple-darwin"
+
+    runs-on: ${{ matrix.platform }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: "pnpm"
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.platform == 'macos-latest' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
+
+      - name: Use default crates.io registry on CI
+        shell: bash
+        run: rm -f apps/desktop/src-tauri/.cargo/config.toml
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile || pnpm install
+
+      - name: Typecheck workspace
+        run: pnpm typecheck
+
+      - name: Run Rust unit tests
+        working-directory: apps/desktop/src-tauri
+        run: cargo test --lib
+
+      - name: Build & publish Tauri release bundles
+        uses: tauri-apps/tauri-action@v0
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        with:
+          projectPath: apps/desktop
+          tagName: v__VERSION__
+          releaseName: "ResetDial v__VERSION__"
+          releaseBody: |
+            ## ResetDial v__VERSION__
+
+            Cross-platform Apple Liquid Glass AI quota & reset dial for **macOS (Universal `.dmg`)** and **Windows (`.exe` / `.msi`)**.
+
+            - **Official Website**: https://resetdial.emptyset.site
+            - **Supported Platforms**: Antigravity (Official Sidecar), Cursor (Pro / Team / Enterprise), OpenAI Codex CLI, Claude Code
+            - **Privacy First**: All cookies, snapshots, and IDE logs stay strictly on your local machine.
+          releaseDraft: false
+          prerelease: false
+          args: ${{ matrix.args }}

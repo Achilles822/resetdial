@@ -1,0 +1,7 @@
+{
+  "name": "resetdial-quota",
+  "displayName": "ResetDial Quota Sync",
+  "version": "0.1.0",
+  "description": "Official lightweight sidecar that exports live Antigravity quota summary to ~/.resetdial/antigravity-quota.json for ResetDial.",
+  "repository": "https://github.com/Achilles822/resetdial"
+}

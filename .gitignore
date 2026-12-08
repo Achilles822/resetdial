@@ -1,0 +1,15 @@
+node_modules
+.next
+dist
+build
+.env
+.env.local
+.env.*.local
+apps/desktop/src-tauri/target
+*.log
+.DS_Store
+Thumbs.db
+
+design/
+apps/desktop/src-tauri/.cargo/
+*.tsbuildinfo

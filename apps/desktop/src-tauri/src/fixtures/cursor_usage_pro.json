@@ -1,0 +1,24 @@
+{
+  "billingCycleStart": "2026-12-01T08:00:00.000Z",
+  "billingCycleEnd": "2027-01-01T08:00:00.000Z",
+  "membershipType": "pro",
+  "limitType": "user",
+  "isUnlimited": false,
+  "autoModelSelectedDisplayMessage": "You've used 75% of your included total usage",
+  "individualUsage": {
+    "plan": {
+      "enabled": true,
+      "used": 1516,
+      "limit": 2000,
+      "remaining": 484,
+      "totalPercentUsed": 75.8
+    },
+    "onDemand": {
+      "enabled": true,
+      "used": 250,
+      "limit": 5000,
+      "remaining": 4750
+    }
+  },
+  "teamUsage": {}
+}

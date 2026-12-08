@@ -1,0 +1,7 @@
+{
+  "command": "node",
+  "args": ["sync.mjs"],
+  "restart_policy": "always",
+  "display_name": "ResetDial Quota Sync",
+  "description": "Periodically exports Antigravity quota summary to ~/.resetdial/antigravity-quota.json for ResetDial."
+}

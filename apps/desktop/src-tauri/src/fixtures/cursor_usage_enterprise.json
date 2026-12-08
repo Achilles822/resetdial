@@ -1,0 +1,29 @@
+{
+  "billingCycleStart": "2026-12-01T00:00:00.000Z",
+  "billingCycleEnd": "2027-01-01T00:00:00.000Z",
+  "membershipType": "enterprise",
+  "limitType": "team",
+  "isUnlimited": false,
+  "individualUsage": {
+    "overall": {
+      "enabled": true,
+      "used": 82315,
+      "limit": 500000,
+      "remaining": 417685
+    }
+  },
+  "teamUsage": {
+    "onDemand": {
+      "enabled": true,
+      "used": 0,
+      "limit": 2500000,
+      "remaining": 2500000
+    },
+    "pooled": {
+      "enabled": true,
+      "used": 3479810,
+      "limit": 60000000,
+      "remaining": 56520190
+    }
+  }
+}

@@ -1,0 +1,21 @@
+{
+  "name": "resetdial",
+  "version": "0.1.0",
+  "description": "Liquid Glass AI quota & reset dial tray app for Windows & macOS — track Antigravity, OpenAI Codex, Claude, and Cursor usage and official global resets.",
+  "homepage": "https://github.com/Achilles822/resetdial",
+  "private": true,
+  "scripts": {
+    "dev:web": "pnpm --filter @reset-monitor/web dev",
+    "build:web": "pnpm --filter @reset-monitor/web build",
+    "dev:desktop": "pnpm --filter @reset-monitor/desktop tauri dev",
+    "dev:desktop:ui": "pnpm --filter @reset-monitor/desktop dev",
+    "build:desktop": "pnpm --filter @reset-monitor/desktop tauri build",
+    "db:push": "pnpm --filter @reset-monitor/web db:push",
+    "db:studio": "pnpm --filter @reset-monitor/web db:studio",
+    "typecheck": "pnpm -r typecheck"
+  },
+  "engines": {
+    "node": ">=20.0.0",
+    "pnpm": ">=9.0.0"
+  }
+}

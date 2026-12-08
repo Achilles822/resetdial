@@ -1,0 +1,29 @@
+[package]
+name = "resetdial"
+version = "0.1.0"
+description = "ResetDial — Liquid Glass AI Quota & Reset Dial for Windows and macOS"
+authors = ["Achilles822"]
+edition = "2021"
+
+[lib]
+name = "resetdial_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["tray-icon", "image-png", "macos-private-api"] }
+tauri-plugin-notification = "2"
+tauri-plugin-dialog = "=2.6.0"
+tauri-plugin-opener = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+chrono = { version = "0.4", features = ["serde"] }
+dirs = "6"
+walkdir = "2"
+window-vibrancy = "0.6"
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json", "gzip"] }
+
+[dev-dependencies]
+tempfile = "3"

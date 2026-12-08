@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-08T03:10:00.000Z",
+  "tierName": "Google AI Pro",
+  "accountHint": "de***@example.com",
+  "groups": [
+    {
+      "poolId": "gemini",
+      "displayName": "Gemini Models",
+      "h5RemainingPct": 80.5,
+      "h5ResetAt": "2026-12-08T07:12:27Z",
+      "weeklyRemainingPct": 72.3,
+      "weeklyResetAt": "2026-12-13T14:48:08Z"
+    },
+    {
+      "poolId": "claude-gpt",
+      "displayName": "Claude and GPT models",
+      "h5RemainingPct": 100,
+      "h5ResetAt": null,
+      "weeklyRemainingPct": 100,
+      "weeklyResetAt": null
+    }
+  ]
+}
