@@ -43,7 +43,7 @@ jobs:
         run: rm -f apps/desktop/src-tauri/.cargo/config.toml
 
       - name: Install dependencies
-        run: pnpm install --frozen-lockfile || pnpm install
+        run: pnpm install --frozen-lockfile
 
       - name: Typecheck workspace
         run: pnpm typecheck
