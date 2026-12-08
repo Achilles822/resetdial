@@ -42,14 +42,10 @@
 - **Official Global Reset Radar**: Monitors verified X announcements for global quota resets, bonus reset credits, and scheduled maintenance — triggering native **macOS Notification Center / Windows Toast** alerts + a single **3D fireworks** burst.
 - **Clean Native Tray UX**: Frameless transparent Liquid Glass popover, smooth top-bar window dragging, hidden scrollbars, **drag-to-reorder home tabs**, and instant **English / 简体中文** switching.
 
-## Local-First Privacy Architecture
+## Privacy & Security
 
-<p align="center">
-  <img src="./assets/readme/architecture.svg" width="100%" alt="ResetDial local-first privacy architecture showing local Sidecar, local Cursor direct request, and read-only JSONL parsers staying on device while public reset announcements sync from resetdial.emptyset.site">
-</p>
-
-- **Zero credential upload**: Your Cursor session token, Antigravity quota snapshot, and local IDE logs never leave your machine.
-- **Optional public radar**: The desktop client only makes a read-only `GET https://resetdial.emptyset.site/api/resets` request for public global reset announcements.
+- **Credentials stay local**: Session cookies, local quota snapshots, and IDE logs are parsed read-only on your device and never uploaded.
+- **Public announcements only**: The desktop client only syncs public official reset announcements and sends zero personal data.
 
 ## Quick Start
 
@@ -84,8 +80,8 @@ pnpm build:desktop
 resetdial/
 ├── packages/shared/   # Shared domain types, provider metadata & reset clock formatters
 ├── apps/desktop/      # Tauri v2 + React + Rust desktop tray client & Antigravity Sidecar
-├── apps/web/          # Next.js 15 official website & /api/resets radar (Vercel + optional Neon)
-└── assets/readme/     # Project-native README visual proof & architecture diagram
+├── apps/web/          # Next.js 15 official website & public reset radar
+└── assets/readme/     # Project-native README showcase assets
 ```
 
 ## License

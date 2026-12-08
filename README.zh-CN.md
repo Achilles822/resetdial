@@ -42,14 +42,10 @@
 - **官方突发全员重置雷达**：持续追踪官方 X 全员重置、补偿发卡与预告动态，到账瞬间推送 **macOS 通知中心 / Windows Toast** 并绽放 **3D 烟花**，内置月历直达官方原帖。
 - **克制丝滑的原生托盘体验**：无边框液态玻璃浮岛、顶栏丝滑拖拽移动、隐藏滚动条、**首页 4 平台 Tab 拖拽自定义排序** 与 **中英双语切换**。
 
-## 本机优先隐私架构
+## 隐私与安全
 
-<p align="center">
-  <img src="./assets/readme/architecture.svg" width="100%" alt="ResetDial 本机优先隐私架构图：Antigravity Sidecar、Cursor 本机直连和 Codex/Claude 日志解析全部留在本地设备，仅单向拉取公开官方重置雷达">
-</p>
-
-- **凭据绝不出本机**：Cursor 会话 Cookie、Antigravity 本地快照与 IDE 日志路径只在你的电脑上只读解析，绝不上传任何服务器。
-- **公开重置雷达单向拉取**：桌面端仅向 `https://resetdial.emptyset.site/api/resets` 发起只读 GET 请求，拉取公开的官方全员重置公告。
+- **凭据绝不出本机**：Cookie、本地额度快照与 IDE 日志只在你的电脑上只读解析，绝不上传任何服务器。
+- **仅拉取公开公告**：桌面端仅单向同步公开的官方全员重置公告，不发送任何个人数据。
 
 ## 快速开始
 
@@ -84,8 +80,8 @@ pnpm build:desktop
 resetdial/
 ├── packages/shared/   # 前后端共享模型池类型、平台元数据与重置时钟格式化工具
 ├── apps/desktop/      # Tauri v2 + React + Rust 跨平台桌面托盘客户端与自研 Sidecar
-├── apps/web/          # Next.js 15 官方主页与 /api/resets 重置雷达后端（Vercel 部署）
-└── assets/readme/     # 项目原生 README 配图与架构图
+├── apps/web/          # Next.js 15 官方主页与公开重置雷达服务
+└── assets/readme/     # 项目原生 README 配图资产
 ```
 
 ## 开源许可
