@@ -13,6 +13,7 @@
   "dependencies": {
     "@neondatabase/serverless": "^1.0.0",
     "@reset-monitor/shared": "workspace:*",
+    "@vercel/analytics": "^2.0.1",
     "drizzle-orm": "^0.41.0",
     "lucide-react": "^0.475.0",
     "next": "^15.2.4",
