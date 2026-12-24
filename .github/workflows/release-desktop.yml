@@ -51,13 +51,24 @@ jobs:
 
       - name: Build universal DMG
         working-directory: apps/desktop
-        run: pnpm tauri build --target universal-apple-darwin --bundles dmg
+        run: pnpm tauri build --target universal-apple-darwin --bundles app,dmg
 
-      - name: Verify architectures and attach DMG to v0.1.2
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ResetDial-universal
+          path: apps/desktop/src-tauri/target/**/bundle/dmg/*.dmg
+          if-no-files-found: error
+
+      - name: Check both architectures
         run: |
           cd apps/desktop/src-tauri/target/universal-apple-darwin/release
-          lipo bundle/macos/*.app/Contents/MacOS/resetdial -verify_arch arm64 x86_64
-          hdiutil verify bundle/dmg/*.dmg
-          gh release upload v0.1.2 bundle/dmg/*.dmg --repo "$GITHUB_REPOSITORY"
+          lipo -archs bundle/macos/*.app/Contents/MacOS/*
+          lipo bundle/macos/*.app/Contents/MacOS/* -verify_arch x86_64 arm64
+
+      - name: Verify disk image
+        run: hdiutil verify apps/desktop/src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg
+
+      - name: Attach to existing release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload v0.1.2 apps/desktop/src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg --repo "$GITHUB_REPOSITORY"
