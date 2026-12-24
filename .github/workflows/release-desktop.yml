@@ -2,9 +2,7 @@ name: Release Desktop (Windows & macOS)
 
 on:
   push:
-    tags:
-      - "v*"
-  workflow_dispatch:
+    branches: [func_macos_release_branch]
 
 permissions:
   contents: write
@@ -15,15 +13,14 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - platform: windows-latest
-            args: ""
           - platform: macos-15-intel
-            args: "--target universal-apple-darwin"
 
     runs-on: ${{ matrix.platform }}
 
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: v0.1.2
 
       - uses: pnpm/action-setup@v4
         with:
@@ -52,22 +49,15 @@ jobs:
         working-directory: apps/desktop/src-tauri
         run: cargo test --lib
 
-      - name: Build & publish Tauri release bundles
-        uses: tauri-apps/tauri-action@v0
+      - name: Build universal DMG
+        working-directory: apps/desktop
+        run: pnpm tauri build --target universal-apple-darwin --bundles dmg
+
+      - name: Verify architectures and attach DMG to v0.1.2
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        with:
-          projectPath: apps/desktop
-          tagName: v__VERSION__
-          releaseName: "ResetDial v__VERSION__"
-          releaseBody: |
-            ## ResetDial v__VERSION__
-
-            Cross-platform Apple Liquid Glass AI quota & reset dial for **macOS (Universal `.dmg`)** and **Windows (`.exe` / `.msi`)**.
-
-            - **Official Website**: https://resetdial.emptyset.site
-            - **Supported Platforms**: Antigravity (Official Sidecar), Cursor (Pro / Team / Enterprise), OpenAI Codex CLI, Claude Code
-            - **Privacy First**: All cookies, snapshots, and IDE logs stay strictly on your local machine.
-          releaseDraft: false
-          prerelease: false
-          args: ${{ matrix.args }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd apps/desktop/src-tauri/target/universal-apple-darwin/release
+          lipo -verify_arch arm64 x86_64 resetdial
+          hdiutil verify bundle/dmg/*.dmg
+          gh release upload v0.1.2 bundle/dmg/*.dmg --repo "$GITHUB_REPOSITORY"
