@@ -58,6 +58,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cd apps/desktop/src-tauri/target/universal-apple-darwin/release
-          lipo -verify_arch arm64 x86_64 resetdial
+          lipo bundle/macos/*.app/Contents/MacOS/resetdial -verify_arch arm64 x86_64
           hdiutil verify bundle/dmg/*.dmg
           gh release upload v0.1.2 bundle/dmg/*.dmg --repo "$GITHUB_REPOSITORY"
