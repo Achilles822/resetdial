@@ -631,25 +631,64 @@ body.browser-preview .island {
 }
 
 .full-modal.no-scroll {
+  background: #0b0f19;
+  backdrop-filter: none;
   padding: 0;
   gap: 0;
   overflow: hidden;
 }
 
+.settings-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px 16px;
+  flex: none;
+}
+
+header.settings-bar {
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.full-modal footer {
+  flex: none;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.full-modal [role="alert"] {
+  padding: 10px 16px 0;
+  color: #ffb4ae;
+  font-size: 13px;
+}
+
+.settings-section {
+  font-size: 12px;
+  font-weight: 600;
+  color: #c3cbd7;
+}
+
+.full-modal-scroll .sw-row {
+  padding-block: 6px;
+}
+
+.full-modal-scroll > * {
+  flex-shrink: 0;
+}
+
 .full-modal-scroll {
   flex: 1;
   min-height: 0;
-  padding: 17px;
+  padding: 12px 16px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
   overflow-y: auto;
-  scrollbar-width: none;
-  -ms-overflow-style: none;
+  scrollbar-width: thin;
+  scrollbar-color: #637087 transparent;
 }
 
 .full-modal::-webkit-scrollbar,
-.full-modal-scroll::-webkit-scrollbar,
 .dialog-card::-webkit-scrollbar {
   display: none;
 }

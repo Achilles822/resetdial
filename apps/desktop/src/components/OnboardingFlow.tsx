@@ -81,7 +81,7 @@ export function OnboardingFlow({
   };
 
   return (
-    <div className={`full-modal ${open ? "open" : ""}`} aria-hidden={!open}>
+    <div className={`full-modal ${open ? "open" : ""}`} aria-hidden={!open} inert={!open}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
         <span style={{ fontSize: 11.5, color: "#7dd3fc", fontWeight: 600 }}>
           {step === 1 ? t.obStep1Badge : t.obStep2Badge}

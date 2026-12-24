@@ -454,7 +454,6 @@ pub fn scan_codex_dir(root: &Path, path_source: &str, now: DateTime<Utc>) -> Loc
 
     let mut tokens_5h: u64 = 0;
     let mut tokens_weekly: u64 = 0;
-    let mut earliest_5h: Option<DateTime<Utc>> = None;
     let mut latest_event: Option<DateTime<Utc>> = None;
     let mut matched_rl_entries: usize = 0;
     // 优先级元组：(是否为 codex 主池, 时间戳)，防止辅助 sub-limit 覆盖主池
@@ -545,16 +544,10 @@ pub fn scan_codex_dir(root: &Path, path_source: &str, now: DateTime<Utc>) -> Loc
                         }
                     }
 
-                    if next_h5_rem.is_some() {
+                    if next_h5_rem.is_some() || next_wk_rem.is_some() {
                         h5_remaining = next_h5_rem;
-                    }
-                    if next_h5_reset.is_some() {
                         h5_reset_dt = next_h5_reset;
-                    }
-                    if next_wk_rem.is_some() {
                         wk_remaining = next_wk_rem;
-                    }
-                    if next_wk_reset.is_some() {
                         wk_reset_dt = next_wk_reset;
                     }
                 }
@@ -571,9 +564,6 @@ pub fn scan_codex_dir(root: &Path, path_source: &str, now: DateTime<Utc>) -> Loc
                     tokens_weekly = tokens_weekly.saturating_add(tok);
                     if t >= win_5h {
                         tokens_5h = tokens_5h.saturating_add(tok);
-                        if earliest_5h.is_none_or(|prev| t < prev) {
-                            earliest_5h = Some(t);
-                        }
                     }
                 }
             }
@@ -606,14 +596,8 @@ pub fn scan_codex_dir(root: &Path, path_source: &str, now: DateTime<Utc>) -> Loc
         }
     }
 
-    let mut h5_reset = h5_reset_dt.map(|d| d.to_rfc3339());
+    let h5_reset = h5_reset_dt.map(|d| d.to_rfc3339());
     let wk_reset = wk_reset_dt.map(|d| d.to_rfc3339());
-
-    if h5_reset.is_none() {
-        if let Some(first) = earliest_5h {
-            h5_reset = Some((first + Duration::hours(5)).to_rfc3339());
-        }
-    }
 
     LocalToolUsage {
         provider: "codex".into(),
@@ -1031,6 +1015,24 @@ mod tests {
         let diag = res.diagnostics.expect("diagnostics present");
         assert_eq!(diag.detected_plan.as_deref(), Some("pro"));
         assert_eq!(diag.matched_entries, 2);
+    }
+
+    #[test]
+    fn codex_weekly_only_replaces_old_windows_without_inventing_a_reset() {
+        let dir = tempdir().unwrap();
+        let now = DateTime::parse_from_rfc3339("2026-12-08T01:00:00Z")
+            .unwrap()
+            .with_timezone(&Utc);
+        let weekly = r#"{"timestamp":"2026-12-08T00:15:00Z","payload":{"rate_limits":{"limit_id":"codex","primary":{"window_minutes":10080,"used_percent":1,"resets_at":1798643196},"secondary":null}}}"#;
+        fs::write(
+            dir.path().join("rollout-test.jsonl"),
+            format!("{CODEX_GOLDEN}\n{weekly}"),
+        )
+        .unwrap();
+        let usage = scan_codex_dir(dir.path(), "custom", now);
+        assert_eq!(usage.weekly_remaining_pct, Some(99.0));
+        assert_eq!(usage.h5_remaining_pct, None);
+        assert_eq!(usage.h5_reset_at, None);
     }
 
     #[test]

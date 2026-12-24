@@ -93,7 +93,7 @@ export function CursorSetupModal({
   return (
     <div
       className={`dialog-backdrop ${open ? "open" : ""}`}
-      aria-hidden={!open}
+      aria-hidden={!open} inert={!open}
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}

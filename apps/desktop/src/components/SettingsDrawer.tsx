@@ -1,3 +1,4 @@
+import { invoke } from "@tauri-apps/api/core";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   APP_NAME,
@@ -12,15 +13,31 @@ import {
   type ProviderId,
 } from "@reset-monitor/shared";
 import { getMessages } from "../lib/i18n";
-import { openExternalUrl, pickDirectoryDialog } from "../lib/desktop";
+import { isTauriRuntime, openExternalUrl, pickDirectoryDialog } from "../lib/desktop";
+
+export function MinimizeButton({ label }: { label: string }) {
+  if (!isTauriRuntime()) return null;
+  return (
+    <button
+      type="button"
+      className="icon-btn"
+      title={label}
+      aria-label={label}
+      onClick={() => void invoke("minimize_main_window").catch(console.error)}
+    >
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16" /></svg>
+    </button>
+  );
+}
 
 interface SettingsDrawerProps {
   open: boolean;
+  covered: boolean;
   settings: DesktopSettings;
   localUsage: LocalToolUsage[];
   agySidecar: AntigravitySidecarStatus | null;
   cursorQuota: CursorQuotaResult | null;
-  onSave: (next: DesktopSettings) => void;
+  onSave: (next: DesktopSettings) => Promise<void>;
   onOpenAntigravitySetup: () => void;
   onOpenCursorSetup: () => void;
   onRerunOnboarding: () => void;
@@ -55,6 +72,7 @@ const LOCAL_TOOLS: Array<{
 
 export function SettingsDrawer({
   open,
+  covered,
   settings,
   localUsage,
   agySidecar,
@@ -81,24 +99,38 @@ export function SettingsDrawer({
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const sortListRef = useRef<HTMLDivElement | null>(null);
 
-  // 打开抽屉时从当前持久化配置拷贝草稿态，重置滚动位置到顶部，避免停留在上次底部
+  const [saving, setSaving] = useState(false);
+  const [saveFailed, setSaveFailed] = useState(false);
+  const panel = useRef<HTMLDivElement>(null);
+  const wasOpen = useRef(false);
   useEffect(() => {
-    if (open) {
+    if (open && !wasOpen.current) {
       setDraft(settings);
       setShowPaths(false);
       setOrderModalOpen(false);
       setDragState(null);
-      if (scrollRef.current) {
-        scrollRef.current.scrollTop = 0;
-      }
-      const raf = window.requestAnimationFrame(() => {
-        if (scrollRef.current) {
-          scrollRef.current.scrollTop = 0;
-        }
-      });
-      return () => window.cancelAnimationFrame(raf);
+      setSaveFailed(false);
+      scrollRef.current?.scrollTo(0, 0);
     }
+    wasOpen.current = open;
   }, [open, settings]);
+
+  useEffect(() => {
+    if (!open || covered) return;
+    const target = orderModalOpen ? sortListRef.current : panel.current;
+    target?.focus({ preventScroll: true });
+    const escape = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || saving) return;
+      if (orderModalOpen) {
+        setOrderModalOpen(false);
+        setDragState(null);
+      } else {
+        onClose();
+      }
+    };
+    window.addEventListener("keydown", escape);
+    return () => window.removeEventListener("keydown", escape);
+  }, [open, covered, orderModalOpen, saving, onClose]);
 
   // Cursor 独立弹窗验证保存后，同步最新 token 到草稿，防止点保存时覆盖回旧值
   useEffect(() => {
@@ -274,9 +306,17 @@ export function SettingsDrawer({
     onClose();
   };
 
-  const handleSave = () => {
-    onSave(draft);
-    onClose();
+  const handleSave = async () => {
+    setSaving(true);
+    setSaveFailed(false);
+    try {
+      await onSave({ ...draft, notifiedEventIds: settings.notifiedEventIds, poolOverrides: settings.poolOverrides });
+      onClose();
+    } catch {
+      setSaveFailed(true);
+    } finally {
+      setSaving(false);
+    }
   };
 
   const agySynced = Boolean(agySidecar?.synced);
@@ -314,20 +354,23 @@ export function SettingsDrawer({
         : t.cursorBtnSetup;
 
   return (
-    <div className={`full-modal no-scroll ${open ? "open" : ""}`} aria-hidden={!open}>
-      <div className="full-modal-scroll" ref={scrollRef}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-          <strong style={{ fontSize: 16 }}>{t.stTitle}</strong>
-          <button type="button" className="pill-sm" onClick={onRerunOnboarding}>
-            {t.rerunOnboarding}
+    <div className={`full-modal no-scroll ${open ? "open" : ""}`} aria-hidden={!open || covered} inert={!open || covered}
+      role="dialog" aria-modal="true" aria-label={t.stTitle} ref={panel} tabIndex={-1}>
+      <header className="settings-bar" inert={orderModalOpen}>
+        <strong>{t.stTitle}</strong>
+        <div className="icon-group">
+          <MinimizeButton label={t.minimize} />
+          <button type="button" className="icon-btn" aria-label={t.closeSettings}
+            title={t.closeSettings} disabled={saving} onClick={handleCancel}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19" /></svg>
           </button>
         </div>
-
+      </header>
+      <div className="full-modal-scroll" ref={scrollRef} inert={orderModalOpen || saving}>
         {/* 多语言切换（默认中文） */}
         <div className="sw-row">
           <div>
             <div style={{ fontSize: 12.5, fontWeight: 600 }}>{t.lblLang}</div>
-            <div style={{ fontSize: 11, color: "rgba(255,255,255,0.6)" }}>{t.lblLangSub}</div>
           </div>
           <div className="lang-seg">
             <div
@@ -359,7 +402,7 @@ export function SettingsDrawer({
             gap: 8,
           }}
         >
-          <div style={{ fontSize: 11, color: "rgba(255,255,255,0.58)", fontWeight: 600 }}>
+          <div className="settings-section">
             {t.secSubs}
           </div>
           <button type="button" className="outline-btn-sm" onClick={openOrderModal}>
@@ -388,6 +431,7 @@ export function SettingsDrawer({
                 key={p.id}
                 type="button"
                 className={`sub-opt ${on ? "on" : ""}`}
+                aria-pressed={on}
                 onClick={() => toggleSub(p.id)}
               >
                 <span style={{ fontSize: 12.5, fontWeight: 600 }}>{p.shortName}</span>
@@ -397,17 +441,18 @@ export function SettingsDrawer({
           })}
         </div>
 
-      <div style={{ fontSize: 11, color: "rgba(255,255,255,0.58)", fontWeight: 600 }}>
+      <div className="settings-section">
         {t.secAlerts}
       </div>
 
       <div className="sw-row">
         <div>
           <div style={{ fontSize: 12.5, fontWeight: 600 }}>{t.lblNotify}</div>
-          <div style={{ fontSize: 11, color: "rgba(255,255,255,0.6)" }}>{t.lblNotifySub}</div>
+          <div style={{ fontSize: 11.5, color: "rgba(255,255,255,0.72)" }}>{t.lblNotifySub}</div>
         </div>
         <button
           type="button"
+          role="switch" aria-label={t.lblNotify} aria-checked={draft.enableSystemNotifications}
           className={`switch ${draft.enableSystemNotifications ? "on" : ""}`}
           onClick={() =>
             patchDraft({ enableSystemNotifications: !draft.enableSystemNotifications })
@@ -420,10 +465,11 @@ export function SettingsDrawer({
       <div className="sw-row">
         <div>
           <div style={{ fontSize: 12.5, fontWeight: 600 }}>{t.lblFw}</div>
-          <div style={{ fontSize: 11, color: "rgba(255,255,255,0.6)" }}>{t.lblFwSub}</div>
+          <div style={{ fontSize: 11.5, color: "rgba(255,255,255,0.72)" }}>{t.lblFwSub}</div>
         </div>
         <button
           type="button"
+          role="switch" aria-label={t.lblFw} aria-checked={draft.enableFireworks}
           className={`switch ${draft.enableFireworks ? "on" : ""}`}
           onClick={() => patchDraft({ enableFireworks: !draft.enableFireworks })}
         >
@@ -431,6 +477,7 @@ export function SettingsDrawer({
         </button>
       </div>
 
+      <div className="settings-section">{t.sources}</div>
       {/* Antigravity 自研官方 Sidecar 同步器 */}
       <div className="sw-row">
         <div style={{ flex: 1, minWidth: 0 }}>
@@ -442,7 +489,7 @@ export function SettingsDrawer({
               {agyBadgeText}
             </span>
           </div>
-          <div style={{ fontSize: 11, color: "rgba(255,255,255,0.6)", marginTop: 2 }}>
+          <div style={{ fontSize: 11.5, color: "rgba(255,255,255,0.72)", marginTop: 2 }}>
             {t.agySyncSub}
           </div>
         </div>
@@ -462,7 +509,7 @@ export function SettingsDrawer({
               {cBadgeText}
             </span>
           </div>
-          <div style={{ fontSize: 11, color: "rgba(255,255,255,0.6)", marginTop: 2 }}>
+          <div style={{ fontSize: 11.5, color: "rgba(255,255,255,0.72)", marginTop: 2 }}>
             {t.cursorGuideSub}
           </div>
         </div>
@@ -479,17 +526,19 @@ export function SettingsDrawer({
             <button
               type="button"
               className="pill-sm"
+              aria-expanded={showPaths}
               onClick={() => setShowPaths((v) => !v)}
             >
               {showPaths ? t.hideDiagBtn : t.diagBtn}
             </button>
           </div>
-          <div style={{ fontSize: 11, color: "rgba(255,255,255,0.6)", marginTop: 2 }}>
+          <div style={{ fontSize: 11.5, color: "rgba(255,255,255,0.72)", marginTop: 2 }}>
             {t.lblLocalSub}
           </div>
         </div>
         <button
           type="button"
+          role="switch" aria-label={t.lblLocal} aria-checked={draft.enableLocalLogs}
           className={`switch ${draft.enableLocalLogs ? "on" : ""}`}
           onClick={() => patchDraft({ enableLocalLogs: !draft.enableLocalLogs })}
         >
@@ -631,6 +680,9 @@ export function SettingsDrawer({
           color: "rgba(255,255,255,0.52)",
         }}
       >
+        <button type="button" className="pill-sm" onClick={onRerunOnboarding}>
+          {t.rerunOnboarding}
+        </button>
         <span className="mono">
           {APP_NAME} v{__APP_VERSION__}
         </span>
@@ -660,12 +712,15 @@ export function SettingsDrawer({
         </button>
       </div>
 
-        {/* 取消 / 保存 双按钮 */}
-        <div style={{ display: "flex", gap: 8 }}>
+      </div>
+      <footer inert={orderModalOpen}>
+        {saveFailed && <div role="alert">{t.saveFailed}</div>}
+        <div className="settings-bar">
           <button
             type="button"
             className="secondary-btn"
             style={{ flex: 1 }}
+            disabled={saving}
             onClick={handleCancel}
           >
             {t.cancel}
@@ -674,17 +729,18 @@ export function SettingsDrawer({
             type="button"
             className="primary-btn"
             style={{ flex: 1 }}
+            disabled={saving}
             onClick={handleSave}
           >
-            {t.save}
+            {saving ? t.saving : t.save}
           </button>
         </div>
-      </div>
+      </footer>
 
       {/* 首页 Tab 顺序拖拽排序弹窗 */}
       <div
         className={`dialog-backdrop ${orderModalOpen ? "open" : ""}`}
-        aria-hidden={!orderModalOpen}
+        aria-hidden={!orderModalOpen} inert={!orderModalOpen}
         onClick={(e) => {
           if (e.target === e.currentTarget) {
             setOrderModalOpen(false);
@@ -711,7 +767,7 @@ export function SettingsDrawer({
             {t.sortModalDesc}
           </div>
 
-          <div className="sort-list" ref={sortListRef}>
+          <div className="sort-list" ref={sortListRef} tabIndex={-1}>
             {tempOrder.map((pid, idx) => {
               const meta = PROVIDER_MAP[pid];
               const isSubscribed = draft.subscribedProviders.includes(pid);

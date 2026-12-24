@@ -32,7 +32,7 @@ fn save_settings(app: AppHandle, value: Value) -> Result<(), String> {
     settings::write_settings_json(&app, &value)
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn probe_local_ide_usage(
     custom_paths: HashMap<String, String>,
     claude_plan: Option<String>,
@@ -45,7 +45,7 @@ async fn fetch_cursor_quota(session_token: String) -> CursorQuotaResult {
     fetch_cursor_quota_live(&session_token).await
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn get_antigravity_sidecar_status() -> AntigravitySidecarStatus {
     get_default_sidecar_status()
 }
@@ -66,10 +66,19 @@ fn set_blur_hide_locked(state: State<'_, AppRuntimeState>, locked: bool) {
 }
 
 #[tauri::command]
-fn hide_main_window(app: AppHandle) {
-    if let Some(win) = app.get_webview_window("main") {
-        let _ = win.hide();
+fn minimize_main_window(window: tauri::WebviewWindow) -> Result<(), String> {
+    #[cfg(windows)]
+    {
+        use windows::Win32::UI::WindowsAndMessaging::{ShowWindowAsync, SW_MINIMIZE};
+        let hwnd = window.hwnd().map_err(|err| err.to_string())?;
+        // Tao 可能在最小化后按旧的可见性标记再次隐藏窗口，导致任务栏入口消失。
+        // SAFETY: hwnd belongs to the live WebView receiving this command.
+        unsafe { ShowWindowAsync(hwnd, SW_MINIMIZE) }
+            .ok()
+            .map_err(|err| err.to_string())
     }
+    #[cfg(not(windows))]
+    window.minimize().map_err(|err| err.to_string())
 }
 
 #[tauri::command]
@@ -154,20 +163,63 @@ fn position_window_near_tray(win: &tauri::WebviewWindow, tray_pos: PhysicalPosit
 fn toggle_main_window(app: &AppHandle, tray_pos: Option<PhysicalPosition<f64>>) {
     if let Some(win) = app.get_webview_window("main") {
         let is_visible = win.is_visible().unwrap_or(false);
-        if is_visible {
+        if is_visible && !win.is_minimized().unwrap_or(false) {
             let _ = win.hide();
         } else {
             if let Some(pos) = tray_pos {
                 position_window_near_tray(&win, pos);
             }
+            let _ = win.unminimize();
             let _ = win.show();
             let _ = win.set_focus();
         }
     }
 }
 
+fn lock_instance(dir: &std::path::Path) -> std::io::Result<std::fs::File> {
+    std::fs::create_dir_all(dir)?;
+    let file = std::fs::File::options()
+        .create(true)
+        .write(true)
+        .truncate(false)
+        .open(dir.join("instance.lock"))?;
+    file.try_lock()?;
+    Ok(file)
+}
+
+#[test]
+fn instance_lock_is_exclusive_until_exit() {
+    let dir = tempfile::tempdir().unwrap();
+    let first = lock_instance(dir.path()).unwrap();
+    assert_eq!(
+        lock_instance(dir.path()).unwrap_err().kind(),
+        std::io::ErrorKind::WouldBlock
+    );
+    drop(first);
+    assert!(lock_instance(dir.path()).is_ok());
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    let context = tauri::generate_context!();
+    let lock = dirs::config_dir()
+        .ok_or_else(|| std::io::Error::other("Missing config directory"))
+        .and_then(|dir| lock_instance(&dir.join(&context.config().identifier)));
+    let _instance = match lock {
+        Ok(file) => file,
+        Err(err) => {
+            let message = if err.kind() == std::io::ErrorKind::WouldBlock {
+                "ResetDial 已在运行，请从系统托盘或菜单栏打开。".to_owned()
+            } else {
+                format!("无法检查 ResetDial 运行状态：{err}")
+            };
+            rfd::MessageDialog::new()
+                .set_title("ResetDial")
+                .set_description(message)
+                .show();
+            return;
+        }
+    };
     tauri::Builder::default()
         .manage(AppRuntimeState {
             // 启动初始化阶段暂挂失焦隐藏，避免 WebView2 创建期间被抢先 hide 导致 0x80070578
@@ -186,7 +238,7 @@ pub fn run() {
             install_antigravity_sidecar,
             uninstall_antigravity_sidecar,
             set_blur_hide_locked,
-            hide_main_window,
+            minimize_main_window,
             start_window_drag,
             begin_window_drag,
             update_window_drag,
@@ -227,13 +279,10 @@ pub fn run() {
                     let _ = win.set_position(PhysicalPosition::new(x.max(mp.x + 12), y.max(mp.y + 12)));
                 }
 
-                // 延迟 1.5 秒待 WebView2 完全就绪后再设置 skip_taskbar 并启用失焦自动隐藏
+                // 延迟 1.5 秒待 WebView2 完全就绪后再启用失焦自动隐藏
                 let handle = app.handle().clone();
                 std::thread::spawn(move || {
                     std::thread::sleep(std::time::Duration::from_millis(1500));
-                    if let Some(w) = handle.get_webview_window("main") {
-                        let _ = w.set_skip_taskbar(true);
-                    }
                     handle
                         .state::<AppRuntimeState>()
                         .blur_hide_locked
@@ -289,12 +338,14 @@ pub fn run() {
             }
             WindowEvent::Focused(false) => {
                 let state = window.state::<AppRuntimeState>();
-                if !state.blur_hide_locked.load(Ordering::SeqCst) {
+                if !state.blur_hide_locked.load(Ordering::SeqCst)
+                    && !window.is_minimized().unwrap_or(false)
+                {
                     let _ = window.hide();
                 }
             }
             _ => {}
         })
-        .run(tauri::generate_context!())
+        .run(context)
         .expect("error while running ResetPulse");
 }

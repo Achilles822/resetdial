@@ -65,7 +65,7 @@ export function CalendarSheet({
   const primaryPost = primaryEvent?.posts[0];
 
   return (
-    <div className={`bottom-sheet ${open ? "open" : ""}`} aria-hidden={!open}>
+    <div className={`bottom-sheet ${open ? "open" : ""}`} aria-hidden={!open} inert={!open}>
       <div
         style={{
           display: "flex",

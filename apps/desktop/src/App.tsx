@@ -41,7 +41,7 @@ import { OpticalDualDial } from "./components/OpticalDualDial";
 import { FireworksCanvas } from "./components/FireworksCanvas";
 import { CalendarSheet } from "./components/CalendarSheet";
 import { OnboardingFlow } from "./components/OnboardingFlow";
-import { SettingsDrawer } from "./components/SettingsDrawer";
+import { MinimizeButton, SettingsDrawer } from "./components/SettingsDrawer";
 import { CalibrateModal } from "./components/CalibrateModal";
 import { CursorSetupModal } from "./components/CursorSetupModal";
 import { AntigravitySetupModal } from "./components/AntigravitySetupModal";
@@ -63,6 +63,7 @@ export function App() {
   const [nowMs, setNowMs] = useState(() => Date.now());
 
   const [calOpen, setCalOpen] = useState(false);
+  const settingsButton = useRef<HTMLButtonElement>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [agyModalOpen, setAgyModalOpen] = useState(false);
   const [cursorModalOpen, setCursorModalOpen] = useState(false);
@@ -124,7 +125,7 @@ export function App() {
     (patch: Partial<DesktopSettings>) => {
       setSettings((prev) => {
         const next: DesktopSettings = { ...prev, ...patch };
-        void saveDesktopSettings(next);
+        void saveDesktopSettings(next).catch(console.error);
         if (
           patch.language !== undefined ||
           patch.subscribedProviders !== undefined ||
@@ -302,11 +303,16 @@ export function App() {
     [triggerOfficialCelebration, updateSettings]
   );
 
+  const closeSettings = useCallback(() => {
+    setSettingsOpen(false);
+    requestAnimationFrame(() => settingsButton.current?.focus());
+  }, []);
+
   const handleSaveSettings = useCallback(
-    (next: DesktopSettings) => {
+    async (next: DesktopSettings) => {
+      await saveDesktopSettings(next);
       setSettings(next);
       settingsRef.current = next;
-      void saveDesktopSettings(next);
       void syncStateToCloud(next);
       if (next.enableLocalLogs) {
         void runLocalProbe(next.customLogPaths, next.claudePlanTier);
@@ -688,6 +694,11 @@ export function App() {
     t,
   ]);
 
+  const codexLocal = safeProvider === "codex" && resolvedQuota.accuracy === "exact";
+  const weeklyOnly = codexLocal && resolvedQuota.h5Pct === null;
+  const shortOnly = codexLocal && resolvedQuota.weeklyPct === null;
+  const poolName = weeklyOnly ? t.lblWk : shortOnly ? t.lblH5 : activePool.name[lang];
+
   const handleSaveCalibration = (ov: PoolOverride) => {
     const key = poolOverrideKey(ov.provider, ov.poolId);
     updateSettings({
@@ -698,6 +709,7 @@ export function App() {
   return (
     <div className="app-frame">
       <div className="island">
+        <div style={{ display: "contents" }} inert={settingsOpen}>
         <FireworksCanvas burstNonce={fireworkNonce} enabled={settings.enableFireworks} />
 
         {/* 官方突发重置庆祝 Toast */}
@@ -811,6 +823,7 @@ export function App() {
             <button
               type="button"
               className="icon-btn"
+              ref={settingsButton}
               title={t.tipSet}
               aria-label={t.tipSet}
               onClick={() => {
@@ -824,6 +837,7 @@ export function App() {
                 <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.08a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.08a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
               </svg>
             </button>
+            <MinimizeButton label={t.minimize} />
           </div>
         </div>
 
@@ -860,7 +874,7 @@ export function App() {
               className={`pool-pill ${idx === safePoolIdx ? "active" : ""}`}
               onClick={() => setActivePoolIdx(idx)}
             >
-              {pool.name[lang]}
+              {idx === safePoolIdx ? poolName : pool.name[lang]}
             </button>
           ))}
         </div>
@@ -871,20 +885,21 @@ export function App() {
           weeklyPct={resolvedQuota.weeklyPct}
           accuracy={resolvedQuota.accuracy}
           sourceLabel={resolvedQuota.sourceLabel}
-          has5hWindow={activePool.has5hWindow}
-          showInnerRing={resolvedQuota.showInnerRing}
+          has5hWindow={activePool.has5hWindow && !weeklyOnly}
+          showInnerRing={shortOnly ? false : resolvedQuota.showInnerRing}
           primaryTitle={resolvedQuota.primaryTitle}
           secondaryPrefix={resolvedQuota.secondaryPrefix}
           outerLegend={resolvedQuota.outerLegend}
           innerLegend={resolvedQuota.innerLegend}
-          singleLegend={resolvedQuota.singleLegend}
+          singleLegend={shortOnly ? t.lblH5 : resolvedQuota.singleLegend}
           lang={lang}
           boom={dialBoom}
         />
 
         {/* 底部对称双窗口卡片（Cursor/未安装 Antigravity 点击直达配置向导，其余点击进入手动校准） */}
-        <div className="duo">
+        <div className="duo" style={weeklyOnly || shortOnly ? { gridTemplateColumns: "1fr" } : undefined}>
           <button
+            hidden={weeklyOnly}
             type="button"
             className="stat-glass"
             onClick={() => {
@@ -911,6 +926,7 @@ export function App() {
           </button>
 
           <button
+            hidden={shortOnly}
             type="button"
             className="stat-glass"
             onClick={() => {
@@ -954,8 +970,8 @@ export function App() {
           open={calibrateOpen}
           provider={safeProvider}
           poolId={activePool.id}
-          poolName={activePool.name[lang]}
-          has5hWindow={activePool.has5hWindow}
+          poolName={poolName}
+          has5hWindow={activePool.has5hWindow && !weeklyOnly}
           initialH5Pct={resolvedQuota.h5Pct ?? 100}
           initialWeeklyPct={resolvedQuota.weeklyPct ?? 100}
           lang={lang}
@@ -963,9 +979,12 @@ export function App() {
           onClose={() => setCalibrateOpen(false)}
         />
 
+        </div>
+
         {/* 设置抽屉（草稿态 + 取消/保存双按钮） */}
         <SettingsDrawer
           open={settingsOpen}
+          covered={agyModalOpen || cursorModalOpen}
           settings={settings}
           localUsage={localUsage}
           agySidecar={agySidecar}
@@ -977,7 +996,7 @@ export function App() {
             setSettingsOpen(false);
             updateSettings({ onboardingCompleted: false });
           }}
-          onClose={() => setSettingsOpen(false)}
+          onClose={closeSettings}
         />
 
         {/* 首次启动 2 步轻量引导页面 */}

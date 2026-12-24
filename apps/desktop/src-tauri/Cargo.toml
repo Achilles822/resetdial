@@ -1,6 +1,6 @@
 [package]
 name = "resetdial"
-version = "0.1.0"
+version = "0.1.2"
 description = "ResetDial — Liquid Glass AI Quota & Reset Dial for Windows and macOS"
 authors = ["Achilles822"]
 edition = "2021"
@@ -24,6 +24,11 @@ dirs = "6"
 walkdir = "2"
 window-vibrancy = "0.6"
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json", "gzip"] }
+
+rfd = { version = "0.16", default-features = false }
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.62", features = ["Win32_UI_WindowsAndMessaging"] }
 
 [dev-dependencies]
 tempfile = "3"

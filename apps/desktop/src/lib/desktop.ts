@@ -87,18 +87,10 @@ export async function saveDesktopSettings(
   settings: DesktopSettings
 ): Promise<void> {
   if (isTauriRuntime()) {
-    try {
-      const { invoke } = await import("@tauri-apps/api/core");
-      await invoke("save_settings", { value: settings });
-      return;
-    } catch (err) {
-      console.warn("[desktop] save_settings failed:", err);
-    }
-  }
-  try {
+    const { invoke } = await import("@tauri-apps/api/core");
+    await invoke("save_settings", { value: settings });
+  } else {
     localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(settings));
-  } catch {
-    // ignore
   }
 }
 

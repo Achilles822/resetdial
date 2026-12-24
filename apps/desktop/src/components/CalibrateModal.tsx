@@ -70,7 +70,7 @@ export function CalibrateModal({
   };
 
   return (
-    <div className={`bottom-sheet ${open ? "open" : ""}`} aria-hidden={!open}>
+    <div className={`bottom-sheet ${open ? "open" : ""}`} aria-hidden={!open} inert={!open}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 12 }}>
         <strong style={{ fontSize: 14 }}>
           {t.calModalTitle} · {poolName}
